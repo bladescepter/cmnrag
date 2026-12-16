@@ -1,0 +1,45 @@
+name: Publish reviewed CMNrag archive
+on:
+  push:
+    branches: [main]
+    paths: ['.github/cmnrag-approved-issue.txt']
+permissions:
+  contents: read
+concurrency:
+  group: cmnrag-archive-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Validate reviewed edition
+        id: edition
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t marker < .github/cmnrag-approved-issue.txt
+          [[ ${#marker[@]} -eq 1 ]]
+          read -r date count tree extra <<< "${marker[0]}"
+          [[ "$date" =~ ^[0-9]{8}$ && "$count" =~ ^[1-9][0-9]*$ && "$tree" =~ ^[0-9a-f]{40}$ && -z "$extra" ]]
+          directory="cmnrag/${date:0:6}/$date"
+          [[ "$(git rev-parse "HEAD:$directory")" == "$tree" ]]
+          [[ "$(git -c core.quotePath=false ls-tree -r --name-only HEAD "$directory" | grep -c '\.md$')" == "$count" ]]
+          printf 'date=%s\ncount=%s\n' "$date" "$count" >> "$GITHUB_OUTPUT"
+      - name: Install locked dependencies
+        working-directory: cmnrag-website
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Import and verify the approved issue
+        working-directory: cmnrag-website
+        env:
+          CMNRAG_DATES: ${{ steps.edition.outputs.date }}
+          CMNRAG_EXPECTED_COUNT: ${{ steps.edition.outputs.count }}
+          CMNRAG_ARCHIVE_SAFE_PUBLISH: '1'
+          CLOUDFLARE_RAG_API_TOKEN: ${{ secrets.CLOUDFLARE_RAG_API_TOKEN }}
+        run: ./node_modules/.bin/tsx scripts/import-archive.ts

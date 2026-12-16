@@ -19,6 +19,7 @@ const accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? "6af7ecfe8e736f150bae5089
 const token = process.env.CLOUDFLARE_RAG_API_TOKEN;
 const databaseId = "f0fbe6ce-5e87-4885-9ab6-7e948ec13c4d";
 const SQL_BATCH_SIZE = 50;
+const safePublish = process.env.CMNRAG_ARCHIVE_SAFE_PUBLISH === "1";
 if (!token) throw new Error("CLOUDFLARE_RAG_API_TOKEN is required");
 
 async function discoverMonths(root: string): Promise<string[]> {
@@ -143,6 +144,17 @@ async function main() {
 	// existingRows is already restricted to the requested dates/months, so stale
 	// reconciliation cannot delete articles outside the explicit import scope.
 	const staleRows = existingRows.filter((row) => !localPaths.has(row.sourcePath));
+	if (safePublish) {
+		const expectedCount = Number(process.env.CMNRAG_EXPECTED_COUNT);
+		if (dateSet.size !== 1 || expectedCount !== articles.length || staleRows.length) {
+			throw new Error("Scoped publication refused: date, reviewed count or existing article paths do not match");
+		}
+		const [date] = dateSet;
+		const expectedDate = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
+		if (articles.some((article) => article.date !== expectedDate)) {
+			throw new Error("Scoped publication refused: frontmatter date differs from reviewed issue");
+		}
+	}
 	const runId = randomUUID();
 	const runSource = `${sourceRoot} [${scopeLabel}]`;
 	await execute("INSERT INTO ingest_runs(run_id, started_at, source_root, article_total) VALUES (?, datetime('now'), ?, ?)", [runId, runSource, articles.length]);
@@ -164,6 +176,13 @@ async function main() {
 		if (remoteSha !== undefined) changed++;
 	}
 	await execute("UPDATE ingest_runs SET completed_at=datetime('now'), inserted_count=?, failed_count=0 WHERE run_id=?", [inserted, runId]);
+	if (safePublish) {
+		const remote = new Map((await loadExistingRows(scopePrefixes)).map((row) => [row.sourcePath, row.sourceSha256]));
+		if (remote.size !== articles.length || articles.some((article) => remote.get(article.sourcePath) !== article.sourceSha256)) {
+			throw new Error("D1 read-back disagrees with the reviewed source files");
+		}
+		console.log(`Verified ${remote.size} D1 articles against their approved source hashes`);
+	}
 	console.log(JSON.stringify({ runId, sourceRoot, scope: scopeLabel, articles: inserted, changed, skipped, deleted, searchableArticles: searchableArticles.length, metadataOnlyArticles: metadataOnlyCount }));
 }
 
