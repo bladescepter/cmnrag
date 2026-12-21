@@ -1286,6 +1286,10 @@ KNOWN_AUTHORS = {
 
     # 20261218 新增（审核确认）
     "余佩瑶", "冷鹏飞", "卢文", "孔钰博", "张海辉", "张越", "杨欣", "王罡", "马蓓",
+
+    # 20261221 新增（审核确认）
+    "乞亚男", "代娟", "任玮颖", "伊尔凡·阿布力海提", "张亦瑶", "方莎莎", "林钟毓",
+    "王兰兰", "蔡锦宏", "许研", "颜榕",
 }
 
 # 姓氏先验：库内已知名首字频率（大姓如王李张刘陈频率高 → 更可信）
@@ -2512,6 +2516,25 @@ def apply_archive_titles(scope, dry_run=False):
                       "report": str(report_path)}, ensure_ascii=False))
 
 
+def _explicit_byline_without_author(path, fm, text):
+    """识别正文首行已有显式记者/通讯员署名但 author 字段为空的稿件。"""
+    if fm.get("author"):
+        return ""
+    body = re.sub(r"^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)", "", text, count=1)
+    first_line = body.lstrip().splitlines()[0].strip() if body.lstrip() else ""
+    match = re.match(
+        r"^(?:本报讯|本报)\s*(?:记者|通\s*讯\s*员|特约记者|特约通讯员|实习记者)\s*"
+        r"(?P<names>[\u4e00-\u9fff· ]{2,}?)(?=\s*(?:报道|，|$))",
+        first_line,
+    )
+    if not match:
+        return ""
+    names = re.sub(r"\s+", " ", match.group("names")).strip()
+    if not names or names in {"报道", "记者", "通讯员"}:
+        return ""
+    return f"正文已有显式署名但 author 为空: {path}（{names}）"
+
+
 def print_review_table(scope):
     """仅在版面标题核定并回写完成后，输出本地稿件全量、无缩略审核表。"""
     from pathlib import Path
@@ -2545,6 +2568,9 @@ def print_review_table(scope):
         text = path.read_text(encoding="utf-8")
         match = re.match(r"^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)", text)
         fm = yaml.safe_load(match[1])
+        author_gap = _explicit_byline_without_author(path, fm, text)
+        if author_gap:
+            raise ValueError(author_gap)
         if fm.get("title") != item["title"] or "subtitle" in fm:
             raise ValueError(f"标题与版面核定结果不一致: {path}")
         values = [str(fm.get("date") or ""), fm["page"] + prefix[:-1], fm["title"]]
