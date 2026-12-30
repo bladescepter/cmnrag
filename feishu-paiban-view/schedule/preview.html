@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>排班离线预览</title>
+<style>body{font:16px/1.6 system-ui;max-width:960px;margin:2em auto}textarea,table{width:100%}table{border-collapse:collapse}td,th{padding:.3em;border-bottom:1px solid #ccc;text-align:left}pre{white-space:pre-wrap}</style></head>
+<body><h1>排班离线预览</h1><p>仅使用本地输入，不保存。粘贴含人员配置、日历和模拟记录的 JSON。</p>
+<textarea rows="8" aria-label="排班输入" id="input"></textarea><button id="run">生成预览</button>
+<pre id="status" role="status"></pre>
+<table><thead><tr><th>值班日期</th><th>见报日期</th><th>星期</th><th>一版</th><th>二版</th><th>备注</th><th>输入 → 候选</th></tr></thead><tbody id="result"></tbody></table>
+<script src="./preview.js"></script></body></html>

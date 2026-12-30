@@ -1,0 +1,21 @@
+{
+  "name": "paiban-view-trial",
+  "private": true,
+  "scripts": {
+    "prestart": "node prepare-cli.cjs",
+    "start": "node serve.cjs",
+    "build": "node scripts/build.cjs",
+    "replay": "node scripts/replay.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@lark-opdev/block-bitable-api": "0.4.1-alpha.11"
+  },
+  "devDependencies": {
+    "@lark-opdev/block-bitable-webpack-utils": "0.1.7",
+    "@lark-opdev/cli": "3.4.4",
+    "playwright-core": "^1.66.0",
+    "webpack": "5.113.0",
+    "webpack-dev-server": "6.2.1"
+  }
+}

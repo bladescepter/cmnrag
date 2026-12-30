@@ -8,7 +8,8 @@
 - `cmnrag/` 下的 `YYYYMM/YYYYMMDD/版面/序号-标题.md` 是唯一数据真源；修改 Markdown 即修改档案。
 - `cmnrag/FRONTMATTER.md` 是字段语义权威，修改检索逻辑前必读。
 - `cmnrag-website/` 是 Worker 服务；`scripts/` 是抓取、清洗和字段库脚本。
-- `cmnrag-website/` 已随父仓库入库，禁止在其中 `git init`。
+- `feishu-paiban-view/` 是采访中心飞书排班工作台子项目。开发、测试和打包均在 `feishu-paiban-view/schedule/` 中执行，详见第 7 节。
+- 各子项目统一由根仓库管理，不在子目录执行 `git init`。飞书排班相关副本和备份放在子项目内，不在 `~/Projects/` 下另建并列工程。
 
 ## 2. 密钥位置与使用
 
@@ -119,3 +120,11 @@ npx wrangler deploy
 - `.env`、`node_modules/`、`.wrangler/`、`__pycache__/`、`cmnrag/column_test/` 不提交。
 - 涉及 Cloudflare API、限额或运行时行为时，先查官方文档：<https://developers.cloudflare.com/workers/>。
 - 本机 `workers.dev` 不可达，不能依赖 `wrangler tail` 获取线上日志；`api.cloudflare.com` 可达。
+
+## 7. 采访中心飞书排班工作台
+
+- 当前工程为 `feishu-paiban-view/schedule/`，出版日历和算法回放基线位于 `feishu-paiban-view/reference/`。已合并的夜间开发副本归档于 `feishu-paiban-view/backups/feishu-paiban-view-night-20261213/`，仅供历史核对。
+- 依赖、构建产物、日志、`.t/`、`backups/` 和飞书数据快照不提交。开发与验证步骤见 `feishu-paiban-view/README.md`。
+- 飞书排班业务数据以多维表格为准。工作台默认连接试验区「采访中心排班」单表，试验区与正式表独立。排班改动不触发稿件导入、D1 写入或 Worker 部署。
+- 自动排班只生成预览，明确保存后才写入。验证优先使用模拟 SDK，真实写入测试使用试验区专用记录。正式应用发布、扩大成员范围、迁移或修改正式表须取得用户明确授权。
+- 需要控制浏览器时，同一任务尽量只申请一次授权，复用同一连接完成操作和验证。
